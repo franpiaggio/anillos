@@ -1,38 +1,64 @@
-# Cómo construir una escena con fragment shaders
+# Construir escenas con fragment shaders
 
-Una guía para pasar de una idea visual a una escena procedural que se pueda mover en tiempo real. El [ejemplo mínimo](examples/minimal.glsl) dibuja una esfera y un anillo. Se puede ejecutar con el visor de este repositorio.
+Una guía técnica para escenas procedurales que conserven su forma cuando cambian el tiempo, la resolución y la cámara. El [ejemplo mínimo](examples/minimal.glsl) dibuja una esfera y un anillo con el mismo contrato de entrada que usa el visor.
 
-## 1. Fijá el plano
+## 1. Composición y contrato
 
-Describí qué tiene que verse en el primer cuadro, la paleta, la fuente de luz y el recorrido de cámara. Elegí una resolución horizontal y otra vertical. Una referencia visual sirve para decidir composición, escala y contraste; el shader debe reconstruir esos rasgos mediante geometría y funciones.
+Antes del código, definí el primer cuadro, la silueta dominante, la dirección de la luz, los colores principales y el movimiento de cámara. Elegí un formato horizontal y uno vertical. La primera versión debe leerse con colores planos. Si el sujeto sólo se entiende al moverse, corregí el encuadre.
 
-Antes de sumar detalle, comprobá que la silueta y el encuadre funcionen con colores planos. Si la escena se entiende sólo cuando se mueve, revisá el primer cuadro.
+El fragment shader recibe resolución, tiempo y parámetros de cámara, y produce un color por píxel. Mantené separados los valores de composición, material e iluminación. Eso permite cambiar la cámara sin alterar las bandas de un planeta.
 
-## 2. Resolvé la visibilidad
+## 2. Cámara e intersecciones
 
-Para cada píxel, armá un rayo `ro + t * rd` desde la cámara. Calculá dónde corta cada objeto y conservá el menor `t` positivo. En el [ejemplo](examples/minimal.glsl), el rayo puede tocar una esfera y el plano de un anillo. La comparación de distancias decide qué queda adelante.
+Construí un rayo normalizado por píxel. Usá `ro` como origen, `forward` hacia la escena y vectores perpendiculares `right` y `up`. Una distancia focal mayor estrecha el campo de visión.
 
-En una escena nueva, empezá con dos o tres objetos y depurá las intersecciones antes de escribir materiales. Comprobá también los casos límite: rayo paralelo al plano, discriminante negativo, cámara dentro del objeto y superficies casi coincidentes.
+```glsl
+vec2 uv = (fragCoord - 0.5*resolution)/resolution.y;
+vec3 rd = normalize(focal*forward + uv.x*right + uv.y*up);
+vec3 point = ro + t*rd;
+```
 
-## 3. Separá geometría, material y luz
+Calculá los impactos de cada objeto y conservá el menor `t > 0`. Para una esfera de centro `c` y radio `r`, definí `oc = ro-c`, `b = dot(oc,rd)` y `d = b*b-dot(oc,oc)+r*r`. Cuando `d >= 0`, probá `-b-sqrt(d)` y `-b+sqrt(d)`. La segunda raíz cubre una cámara dentro de la esfera. Su normal en el impacto es `normalize(point-c)`.
 
-La intersección da un punto y una normal. El material usa coordenadas locales de ese punto. Por ejemplo, latitud para bandas de un planeta y radio para franjas de un anillo. La iluminación usa la normal y la dirección de la luz. Separar estas funciones hace posible corregir una tormenta sin alterar la silueta o la órbita.
+Para un plano de normal `n` que pasa por `c`, calculá `t = dot(c-ro,n)/dot(rd,n)`. Descartá denominadores próximos a cero y distancias negativas. Un anillo es la región de ese plano entre dos radios. Si `tAnillo < tEsfera`, se ve delante del planeta; si es mayor, queda detrás. Esta comparación sostiene la profundidad cuando se mueve la cámara.
 
-Para el detalle procedural, usá escalas distintas con propósitos distintos: una para formas grandes, otra para estructura intermedia y otra para grano fino. Reservá la exposición y el mapeo de tono para el final, después de componer los objetos.
+Depurá con un color plano por objeto y, si hace falta, visualizá `t` como gris. Probá rayos paralelos, esferas sin impacto, cámara dentro del objeto y superficies casi coincidentes.
 
-## 4. Hacé que el detalle sobreviva al movimiento
+## 3. Material procedural
 
-Una línea de grosor fijo en el mundo puede quedar más fina que un píxel al alejar la cámara. Medí su ancho en pantalla con una derivada como `fwidth` o estimá el tamaño del píxel en la superficie. Suavizá bordes con `smoothstep` y reducí el detalle de las octavas que ya no se pueden resolver. Probá el shader quieto y en movimiento. Las estrellas, los anillos finos y los reflejos revelan el parpadeo enseguida.
+La intersección determina el punto visible. El material usa coordenadas locales de ese punto para que el dibujo siga adherido al objeto. Una esfera puede usar latitud y longitud para sus bandas. Un anillo usa radio y ángulo para franjas y huecos.
 
-## 5. Separá los relojes
+Asigná una tarea a cada escala. La frecuencia baja define la forma grande, la media crea remolinos o grietas y la alta aporta grano. El ruido fractal suma octavas con frecuencia creciente y amplitud decreciente. Para torcer una banda, desplazá sus coordenadas con ruido de baja frecuencia antes de evaluar la banda. Limitá ese desplazamiento para que la silueta y la estructura principal sigan siendo legibles.
 
-Usá un tiempo para la animación del material y otro para el recorrido de cámara. Cuando alguien arrastra, puede detenerse el recorrido sin congelar las nubes. Al pausar, el material se detiene, pero el dibujo debe actualizarse si la persona mueve la cámara. Limitá giro y zoom para que la cámara no atraviese objetos ni pierda el sujeto.
+Probá el material sin luces de efecto. Si sólo se sostiene gracias a un resplandor fuerte, revisá las escalas y el contraste.
 
-## 6. Compará el mismo cuadro
+## 4. Luz, sombra y transparencia
 
-Guardá un cuadro de referencia y repetí la prueba al cambiar el shader. Revisá apertura, mitad de toma, zoom, cámara desplazada y pantalla vertical. Si cambia algo inesperado, comprobá primero intersecciones, normales y precisión; después material e iluminación.
+Una base de iluminación es `max(dot(normal,sun),0.0)`, con `sun` normalizado y una componente ambiente tenue. El borde atmosférico depende del ángulo entre la vista y la normal. Para una sombra, comprobá si otro objeto interrumpe el rayo desde el punto hacia la luz.
 
-En este proyecto, `shaders/*.glsl` contiene las escenas, `orbit.js` maneja cámara y tiempos, `engines.js` conecta los motores, y `compile.mjs` genera WGSL con Naga. Para probar el ejemplo en una copia local:
+Una capa transparente necesita color, opacidad y distancia. Si está delante, componé `mix(colorDetras,colorCapa,alpha)`. Si está detrás de una superficie opaca, no debe taparla. Ordená varias capas transparentes de atrás hacia adelante. Trabajá con valores de luz sin comprimir durante la composición y aplicá exposición y mapeo de tono una vez al final.
+
+## 5. Detalle estable en pantalla
+
+Los anillos finos, las estrellas y las líneas oblicuas pueden ocupar menos de un píxel y parpadear. Para un borde definido por `v`, estimá su ancho con `fwidth(v)` y suavizá con `smoothstep(edge-width,edge+width,v)`. El antialiasing del borde no arregla un material con frecuencia excesiva. Reducí las octavas de ruido cuando su longitud de onda proyectada ya no ocupa varios píxeles.
+
+Inspeccioná un cuadro quieto, después la misma toma en movimiento y, por último, un zoom lejano. Una imagen fija rara vez revela el aliasing temporal.
+
+## 6. Tiempo e interacción
+
+Separá el tiempo del material del tiempo de la trayectoria de cámara. Arrastrar puede detener la trayectoria mientras las nubes siguen animadas. Pausar congela la animación, pero cualquier cambio de cámara debe volver a dibujar el cuadro. Suavizá los cambios de giro y zoom, y limitá la cámara para que no atraviese geometría ni pierda el sujeto.
+
+Calculá la animación a partir del tiempo transcurrido, sin depender del número de fotogramas. Poder reproducir un instante y una pose exactos permite comparar renders y compartir un encuadre.
+
+## 7. Medición y revisión
+
+Guardá un cuadro de referencia y compará siempre el mismo tiempo y posición de cámara después de cada cambio. Revisá apertura, mitad de toma, zoom, cámara desplazada y pantalla vertical. En cada caso verificá oclusión, escala del material, estabilidad de detalles y contraste.
+
+Antes de optimizar, medí el tiempo de fotograma en el dispositivo objetivo. Las octavas de ruido, las intersecciones repetidas y los bucles de ray marching suelen concentrar el costo. Descartá pronto rayos que no puedan alcanzar un objeto y evitá detalle invisible a la resolución actual. Si dos motores dan resultados distintos, revisá coordenadas, valores enviados al shader, precisión y mapeo de color antes de modificar la estética.
+
+## Probar el ejemplo en este visor
+
+El [ejemplo](examples/minimal.glsl) incluye rayos, intersecciones, oclusión, materiales simples y luz. En una copia local, reemplazá temporalmente un shader para verlo en WebGL 2.
 
 ```bash
 cp shaders/calipso.glsl /tmp/calipso-original.glsl
@@ -40,8 +66,4 @@ cp examples/minimal.glsl shaders/calipso.glsl
 python3 -m http.server 8000
 ```
 
-Abrí `http://localhost:8000/?motor=webgl#calipso`. Para comprobar WebGPU, ejecutá `node compile.mjs` con Naga en el PATH y abrí `http://localhost:8000/#calipso`. Restaurá `shaders/calipso.glsl` después de la prueba. Las dos vistas deberían conservar la misma geometría, orden de capas y color; pequeñas diferencias numéricas son normales.
-
-## Si se lo pedís a un agente
-
-Dale un objetivo visual concreto, un encuadre de referencia, las dos relaciones de aspecto y el movimiento esperado. Pedile primero una versión con geometría y oclusión correctas. Después agregá material e iluminación. Solicitá cuadros de prueba de apertura, mitad del recorrido, zoom y cámara movida, junto con el código ejecutable. Corregí un problema visible por vez.
+Abrí `http://localhost:8000/?motor=webgl#calipso`. Para comparar WebGPU, generá los WGSL con `node compile.mjs` y Naga en el PATH, y abrí `http://localhost:8000/#calipso`. Restaurá el GLSL al terminar. `orbit.js` maneja cámara y tiempos; `engines.js` conecta los motores. Las capturas de `stills/` sirven a la interfaz y a la vista fija de respaldo.
