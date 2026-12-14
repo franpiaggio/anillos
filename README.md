@@ -1,52 +1,19 @@
 # Anillos
 
-[Explorar los once mundos](https://franpiaggio.github.io/anillos/) · [Recorrido sin controles](https://franpiaggio.github.io/anillos/?cine=1) · [Ver motor y FPS](https://franpiaggio.github.io/anillos/?stats=1)
+Once escenas hechas con fragment shaders. Cada una prueba una combinación de superficie, anillos, luz y movimiento de cámara. Se pueden recorrer y manipular en tiempo real.
 
-[![Géminis](stills/cover.jpg)](https://franpiaggio.github.io/anillos/#geminis)
+[Ver la demo](https://franpiaggio.github.io/anillos/) · [Abrir en Siroco](https://franpiaggio.github.io/anillos/#siroco)
 
-El recorrido cambia de mundo cada nueve segundos. Para ver el efecto de la cámara, pausá en Géminis y arrastrá de un lado al otro. Fijate cómo el anillo del planeta más cercano pasa por delante del otro.
+El visor usa WebGPU con shaders WGSL y recurre a WebGL 2 con GLSL si hace falta. Arrastrá para mover la cámara, pellizcá o usá la rueda para acercarte, y tocá una miniatura para cambiar de escena. `?stats=1` muestra el motor y los FPS.
 
-| Gesto o tecla | Acción |
-| --- | --- |
-| Arrastrar | Tomar la cámara y quedarse en la escena |
-| Pellizcar, rueda, + o − | Cambiar el zoom |
-| Doble toque, doble clic o R | Centrar la cámara y recuperar el movimiento de la toma |
-| Miniaturas o flechas izquierda y derecha | Elegir un mundo |
-| Espacio | Pausar o reanudar la animación. La cámara sigue disponible |
-| T | Activar o desactivar el recorrido automático |
-| F | Pantalla completa si el navegador la admite |
-| Toque en el fondo | Mostrar u ocultar los controles |
-| H | Alternar entre controles automáticos y ocultos |
-| I | Mostrar el motor, la resolución del dibujo y los FPS |
-| C | Copiar el enlace con la cámara, el tiempo y el estado de pausa |
-| S | Guardar el fotograma en PNG sin interfaz |
+## Ejecutar
 
-## Escenas
+```bash
+git clone https://github.com/franpiaggio/anillos.git
+cd anillos
+python3 -m http.server 8000
+```
 
-| Mundo | Vista |
-| --- | --- |
-| [Géminis](https://franpiaggio.github.io/anillos/#geminis) | Dos gigantes con anillos en planos distintos |
-| [Calipso](https://franpiaggio.github.io/anillos/#calipso) | Una tormenta turquesa entre dos lunas |
-| [Umbra](https://franpiaggio.github.io/anillos/#umbra) | Ciudades nocturnas y estaciones en órbita |
-| [Talasa](https://franpiaggio.github.io/anillos/#talasa) | Océanos y ciclones |
-| [Ocaso](https://franpiaggio.github.io/anillos/#ocaso) | El sol sobre el borde de la atmósfera |
-| [Fractura](https://franpiaggio.github.io/anillos/#fractura) | Grietas luminosas y chorros de hielo |
-| [Ígnea](https://franpiaggio.github.io/anillos/#ignea) | Una corteza atravesada por lava |
-| [Siroco](https://franpiaggio.github.io/anillos/#siroco) | Vuelo bajo sobre una tormenta de polvo |
-| [Boreal](https://franpiaggio.github.io/anillos/#boreal) | Aurora polar desde arriba |
-| [Selene](https://franpiaggio.github.io/anillos/#selene) | Un gigante verde desde la superficie de su luna |
-| [Mirador](https://franpiaggio.github.io/anillos/#mirador) | Atardecer y reflejos en un lago de montaña |
+Abrí http://localhost:8000. Los archivos WGSL ya están generados. Si modificás un GLSL, ejecutá `node compile.mjs` con Naga disponible en el PATH.
 
-## Cómo se dibuja
-
-Cada mundo tiene su propio fragment shader. El visor usa WGSL en WebGPU y GLSL ES en WebGL 2. Los anillos, las nubes, las estrellas y el relieve se calculan en el shader sin modelos, fotografías ni texturas de entrada. Las imágenes de `stills/` son capturas para las miniaturas, la portada, la carga inicial y la galería que aparece si no hay ningún motor disponible.
-
-Los dos motores reciben ocho valores de 32 bits por cuadro. El primer vector contiene el ancho, el alto de referencia, el tiempo de la escena y la compensación vertical. El segundo lleva el giro, la inclinación, el zoom logarítmico y el tiempo de la trayectoria de cámara. Al arrastrar se detiene el reloj de la trayectoria. El resto de la escena sigue animado hasta que se pausa.
-
-Cada toma limita el movimiento según su composición. Mirador desplaza las capas del paisaje a distintas velocidades para crear paralaje. La resolución se adapta al tamaño de la pantalla y al rendimiento.
-
-## Ejecutar en local
-
-Cloná el repositorio y serví la carpeta por HTTP. Por ejemplo, con Python 3 ejecutá `python3 -m http.server 8000` desde la raíz y abrí `http://localhost:8000`. Los archivos WGSL están incluidos y el visor no requiere un proceso de compilación para funcionar. También podés abrir `index.html` desde un servidor estático propio. Con `?motor=webgl&stats=1` se puede probar el motor alternativo.
-
-Después de editar los GLSL, ejecutá `node compile.mjs` con Naga en el PATH. Para reproducir esta versión se usó `naga-wasi-cli@0.1.0`. También se puede indicar la ruta al ejecutable con la variable de entorno `NAGA`.
+El proceso fue elegir un plano para cada mundo, construir sus formas y luz en GLSL, ajustar la cámara con renders de prueba y comprobar el resultado en WebGPU y WebGL 2. Las imágenes de `stills/` se usan para las miniaturas y la vista fija de respaldo.
