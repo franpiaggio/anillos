@@ -57,6 +57,7 @@ function poster(id) {
 function visible(show) {
   clearTimeout(fadeUI);
   body.classList.toggle('idle', !show);
+  body.classList.toggle('quiet', quiet);
   if (show) progress();
   if (show) fadeUI = setTimeout(() => {
     if (matchMedia('(hover:hover)').matches && document.querySelector('nav:hover, #tools:hover')) return;
@@ -92,7 +93,6 @@ function sync() {
   byId('pause').setAttribute('aria-label', paused ? 'Reproducir' : 'Pausar');
   body.classList.toggle('paused', paused);
   byId('tour').setAttribute('aria-pressed', String(tour));
-  byId('reset').classList.toggle('offset', manual);
   worlds.forEach((world, i) => world.button.setAttribute('aria-pressed', String(i === selected)));
   progress();
   status();
@@ -154,7 +154,7 @@ function tick(now) {
     if (!manual) orbit += dt;
     if (tour && !switching) {
       elapsed += dt;
-      if (!body.classList.contains('idle')) progress();
+      if (!quiet || !body.classList.contains('idle')) progress();
       if (elapsed >= duration) select((index + 1) % worlds.length);
     }
     dirty = true;
@@ -326,7 +326,6 @@ byId('tour').onclick = () => {
   address();
   warmNext();
 };
-byId('reset').onclick = center;
 byId('info').onclick = function () {
   this.setAttribute('aria-pressed', String(stats.hidden));
   status();
@@ -349,7 +348,7 @@ full.onclick = async () => {
   }
 };
 
-byId('share').onclick = async function () {
+async function copyView() {
   const url = new URL(location.href);
   url.search = '';
   const at = new URLSearchParams();
@@ -375,9 +374,8 @@ byId('share').onclick = async function () {
     field.remove();
     if (!copied) return prompt('Enlace a esta vista', url.href);
   }
-  this.classList.add('copied');
-  setTimeout(() => this.classList.remove('copied'),1700);
-};
+  toast('Enlace copiado');
+}
 
 byId('shot').onclick = () => {
   if (!scene) return;
@@ -471,7 +469,7 @@ document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'Space' && e.target.matches('button:focus-visible')) return;
   const key = e.key.toLowerCase();
-  const controls = {' ':'pause', t:'tour', r:'reset', f:'full', i:'info', s:'shot', c:'share'};
+  const controls = {' ':'pause', t:'tour', f:'full', i:'info', s:'shot'};
   if (key === 'h') {
     quiet = !quiet;
     visible(!quiet);
@@ -479,6 +477,8 @@ document.addEventListener('keydown', e => {
   else if (key === 'arrowleft') choose(selected-1);
   else if (key === '+' || key === '=') steer(0,0,.1);
   else if (key === '-') steer(0,0,-.1);
+  else if (key === 'r') center();
+  else if (key === 'c') copyView();
   else if (controls[key]) byId(controls[key]).click();
   else return;
   e.preventDefault();

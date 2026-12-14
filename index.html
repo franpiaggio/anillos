@@ -11,7 +11,7 @@
 <meta property="og:image" content="https://franpiaggio.github.io/anillos/stills/cover.jpg">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='19' fill='%23d9b09e'/%3E%3Cellipse cx='32' cy='32' rx='31' ry='8' transform='rotate(-30 32 32)' stroke='%23eaf6ff' stroke-width='3' fill='none'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="orbit.css">
+<link rel="stylesheet" href="orbit.css?v=2">
 <link rel="preload" as="fetch" crossorigin="anonymous" href="shaders/geminis.wgsl">
 </head>
 <body>
@@ -41,14 +41,10 @@
       </button>
     </div>
     <div id="worlds" class="group" role="group" aria-label="Elegir un mundo"></div>
-    <div class="group camera">
-      <button id="reset" title="Centrar cámara (R)" aria-label="Centrar cámara"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/></svg></button>
-      <button id="share" title="Copiar enlace a esta vista (C)" aria-label="Copiar enlace a esta vista"><svg viewBox="0 0 24 24"><g id="chain"><path d="m9 15 6-6m-4.5-1.8 2.9-2.9a4.5 4.5 0 0 1 6.4 6.4l-2.9 2.9M7.1 10.4l-2.9 2.9a4.5 4.5 0 0 0 6.4 6.4l2.9-2.9"/></g><path id="check" d="m4 12 5 5L20 6"/></svg></button>
-    </div>
   </nav>
 </div>
 <div id="notice" role="status" hidden></div>
 <div id="shutter"></div>
-<script type="module" src="orbit.js"></script>
+<script type="module" src="orbit.js?v=2"></script>
 </body>
 </html>
