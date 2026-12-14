@@ -1,59 +1,47 @@
-# Workflow para construir escenas con fragment shaders
+# Cómo construir una escena con fragment shaders
 
-Esta guía sirve para pedirle a un agente una escena procedural que corra en el navegador. Los ejemplos usan un planeta con anillos, pero el método también sirve para túneles, paisajes, fluidos o arquitectura.
+Una guía para pasar de una idea visual a una escena procedural que se pueda mover en tiempo real. El [ejemplo mínimo](examples/minimal.glsl) dibuja una esfera y un anillo. Se puede ejecutar con el visor de este repositorio.
 
-## 1. Definí el plano y el contrato de entrada
+## 1. Fijá el plano
 
-Antes de programar, fijá el encuadre, la paleta, el movimiento y qué objeto debe quedar delante de cuál. Elegí una resolución de prueba y una segunda relación de aspecto. Pedí un fragment shader que reciba resolución, tiempo y parámetros de cámara, y devuelva un color por píxel. Mantené los parámetros visuales juntos al principio del archivo para poder iterar sin buscar constantes por todo el código.
+Describí qué tiene que verse en el primer cuadro, la paleta, la fuente de luz y el recorrido de cámara. Elegí una resolución horizontal y otra vertical. Una referencia visual sirve para decidir composición, escala y contraste; el shader debe reconstruir esos rasgos mediante geometría y funciones.
 
-Empezá por una imagen quieta. Una escena que sólo funciona gracias al movimiento suele esconder problemas de composición.
+Antes de sumar detalle, comprobá que la silueta y el encuadre funcionen con colores planos. Si la escena se entiende sólo cuando se mueve, revisá el primer cuadro.
 
-## 2. Construí la geometría antes del detalle
+## 2. Resolvé la visibilidad
 
-Por cada píxel, calculá un rayo desde la cámara. Intersectalo con las formas principales y conservá las distancias positivas más cercanas. Para una esfera con centro `c` y radio `r`, usando `oc = ro - c` y un rayo normalizado `rd`:
+Para cada píxel, armá un rayo `ro + t * rd` desde la cámara. Calculá dónde corta cada objeto y conservá el menor `t` positivo. En el [ejemplo](examples/minimal.glsl), el rayo puede tocar una esfera y el plano de un anillo. La comparación de distancias decide qué queda adelante.
 
-```glsl
-float b = dot(oc, rd);
-float d = b*b - dot(oc, oc) + r*r;
-float tSphere = d < 0.0 ? 1e20 : -b - sqrt(d);
+En una escena nueva, empezá con dos o tres objetos y depurá las intersecciones antes de escribir materiales. Comprobá también los casos límite: rayo paralelo al plano, discriminante negativo, cámara dentro del objeto y superficies casi coincidentes.
+
+## 3. Separá geometría, material y luz
+
+La intersección da un punto y una normal. El material usa coordenadas locales de ese punto. Por ejemplo, latitud para bandas de un planeta y radio para franjas de un anillo. La iluminación usa la normal y la dirección de la luz. Separar estas funciones hace posible corregir una tormenta sin alterar la silueta o la órbita.
+
+Para el detalle procedural, usá escalas distintas con propósitos distintos: una para formas grandes, otra para estructura intermedia y otra para grano fino. Reservá la exposición y el mapeo de tono para el final, después de componer los objetos.
+
+## 4. Hacé que el detalle sobreviva al movimiento
+
+Una línea de grosor fijo en el mundo puede quedar más fina que un píxel al alejar la cámara. Medí su ancho en pantalla con una derivada como `fwidth` o estimá el tamaño del píxel en la superficie. Suavizá bordes con `smoothstep` y reducí el detalle de las octavas que ya no se pueden resolver. Probá el shader quieto y en movimiento. Las estrellas, los anillos finos y los reflejos revelan el parpadeo enseguida.
+
+## 5. Separá los relojes
+
+Usá un tiempo para la animación del material y otro para el recorrido de cámara. Cuando alguien arrastra, puede detenerse el recorrido sin congelar las nubes. Al pausar, el material se detiene, pero el dibujo debe actualizarse si la persona mueve la cámara. Limitá giro y zoom para que la cámara no atraviese objetos ni pierda el sujeto.
+
+## 6. Compará el mismo cuadro
+
+Guardá un cuadro de referencia y repetí la prueba al cambiar el shader. Revisá apertura, mitad de toma, zoom, cámara desplazada y pantalla vertical. Si cambia algo inesperado, comprobá primero intersecciones, normales y precisión; después material e iluminación.
+
+En este proyecto, `shaders/*.glsl` contiene las escenas, `orbit.js` maneja cámara y tiempos, `engines.js` conecta los motores, y `compile.mjs` genera WGSL con Naga. Para probar el ejemplo en una copia local:
+
+```bash
+cp shaders/calipso.glsl /tmp/calipso-original.glsl
+cp examples/minimal.glsl shaders/calipso.glsl
+python3 -m http.server 8000
 ```
 
-Si la cámara puede entrar en la esfera, comprobá también la raíz `-b + sqrt(d)`. Para un plano de normal `n` que pasa por `c`, calculá `tPlane = dot(c-ro,n)/dot(rd,n)` sólo cuando el denominador no esté cerca de cero. Un anillo es la porción de ese plano cuyo radio queda entre dos límites. La distancia de impacto decide si un anillo pasa por delante o detrás del planeta.
+Abrí `http://localhost:8000/?motor=webgl#calipso`. Para comprobar WebGPU, ejecutá `node compile.mjs` con Naga en el PATH y abrí `http://localhost:8000/#calipso`. Restaurá `shaders/calipso.glsl` después de la prueba. Las dos vistas deberían conservar la misma geometría, orden de capas y color; pequeñas diferencias numéricas son normales.
 
-Dibujá primero sólo siluetas y colores planos. Si la oclusión falla ahí, el ruido y los brillos la van a hacer más difícil de corregir.
+## Si se lo pedís a un agente
 
-## 3. Separá forma, material y luz
-
-La intersección determina dónde está el punto visible. Usá su normal y coordenadas locales para evaluar el material. Por ejemplo, una esfera puede usar latitud y longitud para bandas, tormentas y continentes. Un plano anular puede usar su radio y ángulo para franjas, huecos y pequeños fragmentos. Evitá que el mismo ruido controle todos los elementos. Cada escala de detalle necesita una función clara.
-
-Sumá la luz después de tener el material. Un modelo simple usa `max(dot(normal, sun), 0.0)`, luz ambiente tenue y una contribución aparte para la atmósfera o el borde. Conservá valores de color sin comprimir durante la composición y aplicá exposición y mapeo de tono al final. Así podés ajustar las luces sin lavar todo el cuadro.
-
-## 4. Tratá el tamaño de píxel como una variable
-
-Los bordes geométricos, las bandas finas y las estrellas se rompen si tienen un espesor fijo en coordenadas del mundo. Estimá el ancho de un píxel en esa superficie o usá `fwidth` sobre la cantidad que vas a umbralizar. Mezclá con `smoothstep(edge-width, edge+width, value)`. Atenuá las octavas de ruido cuya frecuencia ya supera el detalle que la pantalla puede resolver.
-
-Probá el shader lejos y cerca, quieto y en movimiento. Buscá parpadeo en anillos, líneas diagonales, reflejos y puntos diminutos.
-
-## 5. Animá sin perder la posibilidad de explorar
-
-Usá un reloj para el material y otro para la trayectoria de cámara. El material puede seguir animado cuando alguien arrastra la vista. Expresá la cámara como una posición y una base ortogonal de dirección, derecha y arriba. Aplicá el giro y el zoom del usuario sobre una toma base, con límites que no atraviesen la geometría o pierdan el sujeto.
-
-La acción de pausar detiene el reloj de la escena, pero debe permitir volver a dibujar cuando cambie la cámara. Una captura compartible debería guardar escena, tiempo, giro y zoom.
-
-## 6. Iterá con comparaciones concretas
-
-Renderizá siempre el mismo cuadro de referencia después de cada cambio importante. Sumá al menos un acercamiento, una vista alejada y una imagen vertical. Cambiá un grupo de parámetros por vez. Antes de dar una escena por terminada, comprobá:
-
-- Que el centro de interés siga visible durante toda la toma.
-- Que las superficies se tapen en el orden correcto.
-- Que los detalles finos no parpadeen y los degradados no formen bandas obvias.
-- Que la primera imagen tenga una composición clara.
-- Que funcione a una resolución y rendimiento razonables en móvil.
-
-Si un cuadro se ve bien y el siguiente se rompe, inspeccioná primero intersecciones, normales, precisión y límites de cámara. Ajustar el color suele ocultar el síntoma por un momento.
-
-## Aplicarlo en este repo
-
-Cada `shaders/*.glsl` implementa `mainImage`. `engines.js` entrega resolución, tiempo y cámara tanto a GLSL en WebGL 2 como a WGSL en WebGPU. `orbit.js` controla los dos relojes y las entradas del usuario. `compile.mjs` genera WGSL desde los GLSL mediante Naga. Después de cambiar un shader, compilá y revisá el mismo cuadro en ambos motores. Las imágenes en `stills/` son capturas para la interfaz y el respaldo cuando no hay GPU disponible.
-
-Para pedir una escena nueva a un agente, pasale un encuadre de referencia o una descripción precisa, la relación de aspecto principal, una segunda relación de aspecto, el movimiento esperado y tres situaciones para comprobar: apertura, mitad del recorrido y cámara movida por el usuario.
+Dale un objetivo visual concreto, un encuadre de referencia, las dos relaciones de aspecto y el movimiento esperado. Pedile primero una versión con geometría y oclusión correctas. Después agregá material e iluminación. Solicitá cuadros de prueba de apertura, mitad del recorrido, zoom y cámara movida, junto con el código ejecutable. Corregí un problema visible por vez.
