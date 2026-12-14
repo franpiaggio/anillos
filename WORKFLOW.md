@@ -2,6 +2,8 @@
 
 Una guía técnica para escenas procedurales que conserven su forma cuando cambian el tiempo, la resolución y la cámara. El [ejemplo mínimo](examples/minimal.glsl) dibuja una esfera y un anillo con el mismo contrato de entrada que usa el visor.
 
+Para ver cómo se construye el material, seguí [De una esfera a un gigante gaseoso](docs/calipso.md). Son seis capturas del mismo encuadre, con el GLSL de cada etapa y cinco vistas para depurar la escena.
+
 ## 1. Composición y contrato
 
 Antes del código, definí el primer cuadro, la silueta dominante, la dirección de la luz, los colores principales y el movimiento de cámara. Elegí un formato horizontal y uno vertical. La primera versión debe leerse con colores planos. Si el sujeto sólo se entiende al moverse, corregí el encuadre.
@@ -32,6 +34,8 @@ Asigná una tarea a cada escala. La frecuencia baja define la forma grande, la m
 
 Probá el material sin luces de efecto. Si sólo se sostiene gracias a un resplandor fuerte, revisá las escalas y el contraste.
 
+En [Bandas y tormentas](docs/calipso.md#3-tormentas) podés comparar el mismo material antes y después de deformar sus coordenadas.
+
 ## 4. Luz, sombra y transparencia
 
 Una base de iluminación es `max(dot(normal,sun),0.0)`, con `sun` normalizado y una componente ambiente tenue. El borde atmosférico depende del ángulo entre la vista y la normal. Para una sombra, comprobá si otro objeto interrumpe el rayo desde el punto hacia la luz.
@@ -58,12 +62,15 @@ Antes de optimizar, medí el tiempo de fotograma en el dispositivo objetivo. Las
 
 ## Probar el ejemplo en este visor
 
-El [ejemplo](examples/minimal.glsl) incluye rayos, intersecciones, oclusión, materiales simples y luz. En una copia local, reemplazá temporalmente un shader para verlo en WebGL 2.
+El [ejemplo mínimo](examples/minimal.glsl) permite probar las intersecciones y mover la cámara. Desde la raíz del proyecto, creá una copia temporal del visor en una terminal Bash.
 
 ```bash
-cp shaders/calipso.glsl /tmp/calipso-original.glsl
-cp examples/minimal.glsl shaders/calipso.glsl
-python3 -m http.server 8000
+demo=$(mktemp -d)
+cp -R index.html orbit.css orbit.js engines.js compile.mjs shaders stills "$demo/"
+cp examples/minimal.glsl "$demo/shaders/calipso.glsl"
+python3 -m http.server 8000 --bind 127.0.0.1 --directory "$demo"
 ```
 
-Abrí `http://localhost:8000/?motor=webgl#calipso`. Para comparar WebGPU, generá los WGSL con `node compile.mjs` y Naga en el PATH, y abrí `http://localhost:8000/#calipso`. Restaurá el GLSL al terminar. `orbit.js` maneja cámara y tiempos; `engines.js` conecta los motores. Las capturas de `stills/` sirven a la interfaz y a la vista fija de respaldo.
+Abrí [la escena en WebGL 2](http://127.0.0.1:8000/?motor=webgl&stats=1#calipso?t=3.5&k=3.5&pause&m). Arrastrá con la animación pausada y después apretá espacio. La cámara queda en la posición elegida mientras cambian las bandas.
+
+Para probar WebGPU, frená el servidor con Ctrl+C. Con Naga en el PATH, ejecutá `node "$demo/compile.mjs"`, repetí el comando del servidor y abrí [la misma toma con selección automática](http://127.0.0.1:8000/?stats=1#calipso?t=3.5&k=3.5&pause&m). Verificá que el indicador diga WebGPU. Ambos archivos modificados quedan en la copia temporal.
